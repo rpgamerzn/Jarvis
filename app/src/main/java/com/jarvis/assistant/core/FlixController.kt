@@ -53,7 +53,7 @@ object FlixController {
             }
             attempts++
         }
-        if (service.findEditable() == null) return@withContext false
+        if (!service.isSearchScreen()) return@withContext false
         val typed = service.setTextInEditable(query)
         delay(350)
         typed

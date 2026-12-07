@@ -32,7 +32,10 @@ class JarvisService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        startForegroundWith(buildNotification(AssistantBus.State.LISTENING))
+        if (!startForegroundWith(buildNotification(AssistantBus.State.LISTENING))) {
+            stopSelf()
+            return
+        }
         JarvisEngine.init(this)
         scope.launch {
             AssistantBus.state.collect { state ->
@@ -45,6 +48,7 @@ class JarvisService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                Prefs(this).alwaysOn = false
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -116,15 +120,17 @@ class JarvisService : Service() {
             .build()
     }
 
-    private fun startForegroundWith(notification: Notification) {
+    private fun startForegroundWith(notification: Notification): Boolean {
         val type = if (Build.VERSION.SDK_INT >= 29) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         } else {
             0
         }
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+        return runCatching {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+            true
+        }.getOrDefault(false)
     }
-
     private fun updateNotification(state: AssistantBus.State) {
         val notification = buildNotification(state)
         runCatching {

@@ -1066,7 +1066,7 @@ class CommandProcessor(private val context: Context) {
         if (!expression.any { it.isDigit() }) return null
 
         expression = expression
-            .replace(Regex("(\\d+(?:\\.\\d+)?)\\s*%\\s*of\\s*"), "$1/100*")
+            .replace(Regex("(\\d+(?:\\.\\d+)?)\\s*(?:%|percent)\\s*of\\s*"), "$1/100*")
             .replace("divided by", "/")
             .replace("multiplied by", "*")
             .replace("to the power of", "^")

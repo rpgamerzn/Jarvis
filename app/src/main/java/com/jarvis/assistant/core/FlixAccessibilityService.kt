@@ -2,7 +2,6 @@ package com.jarvis.assistant.core
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
-import android.content.ComponentName
 import android.content.Context
 import android.graphics.Path
 import android.os.Bundle
@@ -25,12 +24,14 @@ class FlixAccessibilityService : AccessibilityService() {
             private set
 
         fun isEnabled(context: Context): Boolean {
-            val component = ComponentName(context, FlixAccessibilityService::class.java)
             val enabled = Settings.Secure.getString(
                 context.contentResolver,
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
             ).orEmpty()
-            return enabled.split(':').any { it.equals(component.flattenToString(), true) }
+            return enabled.split(':').any { component ->
+                component.contains(context.packageName, ignoreCase = true) &&
+                    component.contains("FlixAccessibilityService", ignoreCase = true)
+            }
         }
     }
 
@@ -61,6 +62,25 @@ class FlixAccessibilityService : AccessibilityService() {
             if (cls.contains("EditText") && node.isVisibleToUser) return node
         }
         return null
+    }
+
+    /** True only on FlixPlay's Search tab, never on the login screen. */
+    fun isSearchScreen(): Boolean {
+        val root = runCatching { rootInActiveWindow }.getOrNull() ?: return false
+        var heading = false
+        var editable = false
+        for (node in walk(root)) {
+            val text = node.text?.toString()?.trim().orEmpty()
+            val hint = node.hintText?.toString()?.trim().orEmpty()
+            if (text.equals("Search", ignoreCase = true) ||
+                hint.contains("Search movies", ignoreCase = true) ||
+                text.contains("Search movies", ignoreCase = true)
+            ) {
+                heading = true
+            }
+            if (node.isEditable) editable = true
+        }
+        return heading && editable
     }
 
     fun setTextInEditable(text: String): Boolean {

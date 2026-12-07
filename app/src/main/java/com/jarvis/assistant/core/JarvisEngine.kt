@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.RecognitionListener
@@ -54,6 +55,7 @@ object JarvisEngine {
     private var processing = false
     private var speaking = false
     private var suppressCallbacks = false
+    private var lastListenStartAt = 0L
     private var pendingCommands = 0
     private var mode = Mode.WAKE
 
@@ -159,7 +161,7 @@ object JarvisEngine {
 
     private fun wakeIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 15000L)
@@ -170,7 +172,7 @@ object JarvisEngine {
 
     private fun commandIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
@@ -209,6 +211,7 @@ object JarvisEngine {
             suppressCallbacks = false
             val started = runCatching { rec.startListening(wakeIntent()) }.isSuccess
             listening = started
+            lastListenStartAt = SystemClock.elapsedRealtime()
             if (started) startWatchdog(22000L) else startWake(1200L)
         }, 260L)
     }
@@ -241,6 +244,7 @@ object JarvisEngine {
             suppressCallbacks = false
             val started = runCatching { rec.startListening(commandIntent()) }.isSuccess
             listening = started
+            lastListenStartAt = SystemClock.elapsedRealtime()
             if (started) {
                 startWatchdog(12000L)
             } else {
@@ -325,6 +329,13 @@ object JarvisEngine {
             listening = false
             AssistantBus.micLevel.value = 0f
             if (speaking || processing) return
+
+            // A cancel() from our own transition can deliver ERROR_CLIENT late.
+            if (error == SpeechRecognizer.ERROR_CLIENT &&
+                SystemClock.elapsedRealtime() - lastListenStartAt < 1500L
+            ) {
+                return
+            }
 
             when (error) {
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
@@ -479,7 +490,12 @@ object JarvisEngine {
     private fun initTts() {
         tts = TextToSpeech(appContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val result = runCatching { tts?.setLanguage(Locale.US) }.getOrNull()
+                var result = runCatching { tts?.setLanguage(Locale.US) }.getOrNull()
+                if (result == TextToSpeech.LANG_MISSING_DATA ||
+                    result == TextToSpeech.LANG_NOT_SUPPORTED
+                ) {
+                    result = runCatching { tts?.setLanguage(Locale.getDefault()) }.getOrNull()
+                }
                 ttsReady = result != null &&
                     result != TextToSpeech.LANG_MISSING_DATA &&
                     result != TextToSpeech.LANG_NOT_SUPPORTED
