@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JARVIS</string>
+    <string name="accessibility_label">JARVIS FlixPlay control</string>
+    <string name="accessibility_description">Lets JARVIS search FlixPlay and press play, pause, rewind and forward for you while FlixPlay is on screen.</string>
+    <string name="notification_channel">JARVIS listening service</string>
+    <string name="notification_channel_desc">Shows when JARVIS is listening for “Hey Jarvis”.</string>
+    <string name="notification_stop">Stop listening</string>
+    <string name="notification_listening">Listening for “Hey Jarvis”</string>
+    <string name="notification_awake">Listening to your command</string>
+    <string name="notification_thinking">Thinking…</string>
+    <string name="notification_speaking">Speaking…</string>
+    <string name="notification_paused">Paused</string>
+</resources>
